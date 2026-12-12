@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#172b24"><meta name="description" content="خزانة المصحف — تجربة قراءة قرآنية هادئة وأنيقة">
+<title>خزانة المصحف</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+ <a class="brand" href="#" aria-label="خزانة المصحف"><span class="brand-mark">۞</span><span><b>خَزَانَةُ الْمُصْحَف</b><small>رفيق تلاوتك اليومي</small></span></a>
+ <div class="top-actions"><button id="bookmarkTop" class="icon-btn" title="حفظ موضعي">☆</button><button id="themeBtn" class="icon-btn" title="تغيير المظهر">◐</button></div>
+</header>
+<main class="layout">
+ <aside class="sidebar">
+  <div class="side-head"><span>فهرس السور</span><span class="muted">١١٤ سورة</span></div>
+  <label class="search"><span>⌕</span><input id="surahSearch" placeholder="ابحث عن سورة..." autocomplete="off"></label>
+  <div id="surahList" class="surah-list"><div class="loading">جارٍ تحميل الفهرس...</div></div>
+  <div class="side-footer"><span>﴿ وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا ﴾</span></div>
+ </aside>
+ <section class="reader-area">
+  <div class="welcome-strip"><span class="ornament">✦</span><span>بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</span><span class="ornament">✦</span></div>
+  <section class="reader-card">
+   <div class="reader-toolbar">
+    <div><span class="eyebrow">المصحف الشريف</span><h1 id="surahTitle">سورة الفاتحة</h1><p id="surahMeta">مكية · ٧ آيات</p></div>
+    <div class="toolbar-controls">
+     <label class="select-wrap"><span>القارئ</span><select id="reciter"><option value="ar.alafasy">مشاري العفاسي</option><option value="ar.abdulbasit">عبدالباسط عبدالصمد</option><option value="ar.husary">محمود خليل الحصري</option><option value="ar.minshawi">محمد صديق المنشاوي</option><option value="ar.sudais">عبدالرحمن السديس</option></select></label>
+     <button id="tafsirToggle" class="soft-btn">التفسير: إظهار</button>
+    </div>
+   </div>
+   <div class="page-stage" id="pageStage">
+    <div class="mushaf-page" id="mushafPage">
+     <div class="page-frame"><div class="page-top"><span>خَزَانَةُ الْمُصْحَف</span><span id="pageNumber">الصفحة ١</span></div>
+      <div id="pageContent" class="page-content"><div class="loading">تُفتح صفحات المصحف...</div></div>
+      <div class="page-bottom"><span>۞</span><span>صدق الله العظيم</span><span>۞</span></div>
+     </div>
+    </div>
+   </div>
+   <div class="page-controls">
+    <button id="prevPage" class="nav-btn" disabled>→ الصفحة السابقة</button>
+    <div class="page-indicator"><span id="currentPage">١</span><span class="slash">/</span><span>٦٠٤</span></div>
+    <button id="nextPage" class="nav-btn">الصفحة التالية ←</button>
+   </div>
+   <div class="audio-bar">
+    <button id="playBtn" class="play-btn" aria-label="تشغيل">▶</button>
+    <div class="audio-info"><b id="audioTitle">استمع إلى التلاوة</b><span id="audioStatus">اختر قارئك وابدأ من الصفحة الحالية</span></div>
+    <div class="audio-actions"><button id="stopBtn" class="text-btn">إيقاف</button></div>
+   </div>
+   <audio id="audio" preload="none"></audio>
+  </section>
+  <footer class="site-foot">صُنع ليكون القرآن أقرب إلى يومك <span>✦</span></footer>
+ </section>
+</main>
+<div id="toast" class="toast" role="status"></div>
+<script src="app.js"></script>
+</body></html>
