@@ -7,6 +7,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
+import android.view.MotionEvent
 import android.widget.*
 import android.media.MediaPlayer
 import android.content.ClipData
@@ -25,8 +26,11 @@ class MainActivity:Activity(){
  private val io=Executors.newSingleThreadExecutor(); private var player:MediaPlayer?=null; private var playbackIndex=-1; private var continuousPlayback=false
  private var active:Surah?=null; private var verses=listOf<Verse>(); private var showTafsir=false; private var font=27f
  private val reciters=listOf("مشاري العفاسي" to "ar.alafasy","عبدالباسط عبدالصمد" to "ar.abdulbasitmurattal","عبدالرحمن السديس" to "ar.abdurrahmaansudais","محمود خليل الحصري" to "ar.husary","محمد صديق المنشاوي" to "ar.minshawi")
- private var reciterId:String get()=prefs.getString("reciter","ar.alafasy")?:"ar.alafasy" set(v){prefs.edit().putString("reciter",v).apply()}
- private lateinit var root:LinearLayout; private lateinit var body:LinearLayout
+ private var reciterId:String
+  get() = prefs.getString("reciter","ar.alafasy") ?: "ar.alafasy"
+  set(value) { prefs.edit().putString("reciter",value).apply() }
+ private lateinit var root:LinearLayout; private lateinit var body:LinearLayout; private lateinit var pageScroll:ScrollView
+ private val pageViews=mutableListOf<View>(); private var touchStartX=0f; private var touchStartY=0f
  private val data="""الفاتحة|Al-Fatiha|7|مكية
 البقرة|Al-Baqarah|286|مدنية
 آل عمران|Aal-E-Imran|200|مدنية
@@ -153,7 +157,8 @@ class MainActivity:Activity(){
   bar.addView(label(title,21f,gold,true),LinearLayout.LayoutParams(0,-2,1f).apply{leftMargin=10})
   root.addView(bar)
   body=LinearLayout(this).apply{orientation=1;setPadding(16,8,16,24)}
-  root.addView(ScrollView(this).apply{isFillViewport=true;addView(body)},LinearLayout.LayoutParams(-1,0,1f))
+  pageScroll=ScrollView(this).apply{isFillViewport=true;addView(body)}
+  root.addView(pageScroll,LinearLayout.LayoutParams(-1,0,1f))
   setContentView(root)
  }
  private fun home(){
@@ -212,7 +217,7 @@ class MainActivity:Activity(){
   }catch(_:Exception){body.removeAllViews();body.addView(label("تعذر قراءة بيانات السورة."))}
  }
  private fun render(){
-  val s=active?:return;body.removeAllViews()
+  val s=active?:return;body.removeAllViews();pageViews.clear()
   val tools=LinearLayout(this).apply{gravity=Gravity.CENTER}
   tools.addView(action("التفسير"){showTafsir=!showTafsir;render()},LinearLayout.LayoutParams(0,-2,1f).apply{rightMargin=5})
   tools.addView(action("−"){font=(font-2).coerceAtLeast(19f);render()},LinearLayout.LayoutParams(0,-2,1f).apply{rightMargin=5})
@@ -223,6 +228,7 @@ class MainActivity:Activity(){
   chooser.setSelection(reciters.indexOfFirst{it.second==reciterId}.coerceAtLeast(0))
   chooser.onItemSelectedListener=object:AdapterView.OnItemSelectedListener{override fun onNothingSelected(p:AdapterView<*>?){};override fun onItemSelected(p:AdapterView<*>?,v:View?,position:Int,id:Long){val chosen=reciters[position].second;if(chosen!=reciterId){reciterId=chosen;open(s,1)}}}
   body.addView(label("القارئ",13f,gold));body.addView(chooser)
+  body.addView(label("اسحب يمينًا أو شمالًا لتقليب صفحات المصحف",12f,gold).apply{gravity=Gravity.CENTER})
   verses.groupBy{it.page}.forEach{(pageNo,pageVerses)->
    val paper=LinearLayout(this).apply{orientation=1;setPadding(22,20,22,20);background=GradientDrawable().apply{setColor(Color.rgb(249,245,231));cornerRadius=8f;setStroke(3,gold)}}
    paper.addView(label("۞  الْقُرْآنُ الْكَرِيمُ  ۞",18f,green,true).apply{gravity=Gravity.CENTER})
@@ -241,6 +247,8 @@ class MainActivity:Activity(){
     paper.addView(row)
    }
    paper.addView(label("۞  "+pageNo+"  ۞",13f,green).apply{gravity=Gravity.CENTER})
+   paper.cameraDistance=12000f
+   pageViews.add(paper)
    body.addView(paper,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=18})
   }
  }
@@ -270,5 +278,25 @@ class MainActivity:Activity(){
  private fun bookmarks(){screen("العلامات المرجعية",::home);val keys=prefs.getString("marks","").orEmpty().split(",").filter{it.isNotBlank()};if(keys.isEmpty())body.addView(label("لا توجد علامات محفوظة بعد."));keys.forEach{k->val p=k.split(":");val s=surahs[p[0].toInt()-1];val a=p[1].toInt();body.addView(action(s.ar+" — الآية "+a){open(s,a)},LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=8})}}
  private fun about(){screen("عن التطبيق",::home);body.addView(label("خَزَانَةُ الْمُصْحَف",25f,gold,true));body.addView(label("قارئ للقرآن الكريم كاملاً مع فهرس السور، والتفسير الميسر، والتلاوات الصوتية، والبحث، والعلامات المرجعية، وحفظ آخر موضع قراءة. يتم حفظ السور التي تفتحها على جهازك لقراءتها لاحقاً دون اتصال.",16f))}
  private fun toast(s:String)=Toast.makeText(this,s,Toast.LENGTH_SHORT).show()
+ override fun dispatchTouchEvent(event:MotionEvent):Boolean{
+  if(event.action==MotionEvent.ACTION_DOWN){touchStartX=event.x;touchStartY=event.y}
+  if(event.action==MotionEvent.ACTION_UP && active!=null && pageViews.isNotEmpty()){
+   val dx=event.x-touchStartX;val dy=event.y-touchStartY
+   if(kotlin.math.abs(dx)>85f && kotlin.math.abs(dx)>kotlin.math.abs(dy)*1.25f){
+    val current=pageViews.indices.minByOrNull{ kotlin.math.abs(pageViews[it].top-pageScroll.scrollY) } ?: 0
+    val next=(current+if(dx<0)1 else -1).coerceIn(0,pageViews.lastIndex)
+    if(next!=current){
+     val page=pageViews[current]
+     page.pivotX=if(dx<0)page.width.toFloat() else 0f
+     page.animate().rotationY(if(dx<0)-68f else 68f).setDuration(170).withEndAction{
+      page.rotationY=0f
+      pageScroll.smoothScrollTo(0,pageViews[next].top)
+     }.start()
+    }
+    return true
+   }
+  }
+  return super.dispatchTouchEvent(event)
+ }
  override fun onDestroy(){stopPlayback();io.shutdown();super.onDestroy()}
 }
