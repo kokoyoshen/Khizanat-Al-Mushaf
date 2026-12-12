@@ -22,7 +22,7 @@ data class Verse(val n:Int,val text:String,val audio:String,val tafsir:String,va
 class MainActivity:Activity(){
  private val bg=Color.rgb(7,39,34); private val green=Color.rgb(12,75,63); private val gold=Color.rgb(211,177,112); private val cream=Color.rgb(247,241,225)
  private val prefs by lazy{getSharedPreferences("khizana",MODE_PRIVATE)}
- private val io=Executors.newSingleThreadExecutor(); private var player:MediaPlayer?=null
+ private val io=Executors.newSingleThreadExecutor(); private var player:MediaPlayer?=null; private var playbackIndex=-1; private var continuousPlayback=false
  private var active:Surah?=null; private var verses=listOf<Verse>(); private var showTafsir=false; private var font=27f
  private val reciters=listOf("مشاري العفاسي" to "ar.alafasy","عبدالباسط عبدالصمد" to "ar.abdulbasitmurattal","عبدالرحمن السديس" to "ar.abdurrahmaansudais","محمود خليل الحصري" to "ar.husary","محمد صديق المنشاوي" to "ar.minshawi")
  private var reciterId:String get()=prefs.getString("reciter","ar.alafasy")?:"ar.alafasy" set(v){prefs.edit().putString("reciter",v).apply()}
@@ -235,7 +235,7 @@ class MainActivity:Activity(){
     paper.addView(verseText)
     if(showTafsir)paper.addView(label("التفسير الميسر: "+v.tafsir,14f,green))
     val row=LinearLayout(this).apply{gravity=Gravity.CENTER}
-    row.addView(action("▶ استماع"){play(v.audio)})
+    row.addView(action("▶ استماع من هنا"){playFrom(verses.indexOf(v))})
     row.addView(action("🔖 حفظ"){bookmark(s.n,v.n)})
     row.addView(action("نسخ"){val cb=getSystemService(CLIPBOARD_SERVICE) as ClipboardManager;cb.setPrimaryClip(ClipData.newPlainText("آية",v.text));toast("تم نسخ الآية")})
     paper.addView(row)
@@ -244,10 +244,31 @@ class MainActivity:Activity(){
    body.addView(paper,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=18})
   }
  }
- private fun play(url:String){try{if(url.isBlank()){toast("التلاوة غير متاحة");return};player?.release();player=MediaPlayer().apply{setDataSource(url);setOnPreparedListener{it.start();toast("بدأت التلاوة")};setOnCompletionListener{it.release();player=null};prepareAsync()}}catch(_:Exception){toast("تعذر تشغيل التلاوة")}}
+ private fun playFrom(index:Int){
+  if(index !in verses.indices)return
+  player?.setOnCompletionListener(null);player?.release();player=null
+  playbackIndex=index;continuousPlayback=true;playCurrent()
+ }
+ private fun playCurrent(){
+  if(!continuousPlayback||playbackIndex !in verses.indices){continuousPlayback=false;player?.release();player=null;toast("انتهت تلاوة السورة");return}
+  val v=verses[playbackIndex];val url=v.audio
+  if(url.isBlank()){playbackIndex++;playCurrent();return}
+  try{
+   player?.release()
+   player=MediaPlayer().apply{
+    setDataSource(url)
+    setOnPreparedListener{if(continuousPlayback)it.start()}
+    setOnCompletionListener{it.release();player=null;if(continuousPlayback){playbackIndex++;playCurrent()}}
+    setOnErrorListener{mp,_,_->mp.release();player=null;if(continuousPlayback){playbackIndex++;playCurrent()};true}
+    prepareAsync()
+   }
+   if(playbackIndex==verses.indexOfFirst{it.n==v.n})toast("بدأت التلاوة من الآية "+v.n+" وستستمر تلقائياً")
+  }catch(_:Exception){player?.release();player=null;if(continuousPlayback){playbackIndex++;playCurrent()}}
+ }
+ private fun stopPlayback(){continuousPlayback=false;playbackIndex=-1;player?.setOnCompletionListener(null);player?.release();player=null}
  private fun bookmark(s:Int,a:Int){val set=prefs.getString("marks","").orEmpty().split(",").filter{it.isNotBlank()}.toMutableSet();set.add("$s:$a");prefs.edit().putString("marks",set.joinToString(",")).apply();toast("تم حفظ العلامة")}
  private fun bookmarks(){screen("العلامات المرجعية",::home);val keys=prefs.getString("marks","").orEmpty().split(",").filter{it.isNotBlank()};if(keys.isEmpty())body.addView(label("لا توجد علامات محفوظة بعد."));keys.forEach{k->val p=k.split(":");val s=surahs[p[0].toInt()-1];val a=p[1].toInt();body.addView(action(s.ar+" — الآية "+a){open(s,a)},LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=8})}}
  private fun about(){screen("عن التطبيق",::home);body.addView(label("خَزَانَةُ الْمُصْحَف",25f,gold,true));body.addView(label("قارئ للقرآن الكريم كاملاً مع فهرس السور، والتفسير الميسر، والتلاوات الصوتية، والبحث، والعلامات المرجعية، وحفظ آخر موضع قراءة. يتم حفظ السور التي تفتحها على جهازك لقراءتها لاحقاً دون اتصال.",16f))}
  private fun toast(s:String)=Toast.makeText(this,s,Toast.LENGTH_SHORT).show()
- override fun onDestroy(){player?.release();io.shutdown();super.onDestroy()}
+ override fun onDestroy(){stopPlayback();io.shutdown();super.onDestroy()}
 }
