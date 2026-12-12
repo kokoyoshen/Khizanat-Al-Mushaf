@@ -24,6 +24,8 @@ class MainActivity:Activity(){
  private val prefs by lazy{getSharedPreferences("khizana",MODE_PRIVATE)}
  private val io=Executors.newSingleThreadExecutor(); private var player:MediaPlayer?=null
  private var active:Surah?=null; private var verses=listOf<Verse>(); private var showTafsir=false; private var font=27f
+ private val reciters=listOf("مشاري العفاسي" to "ar.alafasy","عبدالباسط عبدالصمد" to "ar.abdulbasitmurattal","عبدالرحمن السديس" to "ar.abdurrahmaansudais","محمود خليل الحصري" to "ar.husary","محمد صديق المنشاوي" to "ar.minshawi")
+ private var reciterId:String get()=prefs.getString("reciter","ar.alafasy")?:"ar.alafasy" set(v){prefs.edit().putString("reciter",v).apply()}
  private lateinit var root:LinearLayout; private lateinit var body:LinearLayout
  private val data="""الفاتحة|Al-Fatiha|7|مكية
 البقرة|Al-Baqarah|286|مدنية
@@ -191,11 +193,16 @@ class MainActivity:Activity(){
   tools.addView(action("−"){font=(font-2).coerceAtLeast(19f);render()},LinearLayout.LayoutParams(0,-2,1f).apply{rightMargin=5})
   tools.addView(action("+"){font=(font+2).coerceAtMost(38f);render()},LinearLayout.LayoutParams(0,-2,1f))
   body.addView(tools)
+  val chooser=Spinner(this)
+  chooser.adapter=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,reciters.map{it.first})
+  chooser.setSelection(reciters.indexOfFirst{it.second==reciterId}.coerceAtLeast(0))
+  chooser.onItemSelectedListener=object:AdapterView.OnItemSelectedListener{override fun onNothingSelected(p:AdapterView<*>?){};override fun onItemSelected(p:AdapterView<*>?,v:View?,position:Int,id:Long){val chosen=reciters[position].second;if(chosen!=reciterId){reciterId=chosen;open(s,start)}}}
+  body.addView(label("اختر القارئ",13f,gold));body.addView(chooser)
   body.addView(label("جارٍ تحميل السورة...",16f,gold))
-  val cached=prefs.getString("surah_"+s.n,null)
-  if(cached!=null)parse(cached,s,start) else fetch("https://api.alquran.cloud/v1/surah/"+s.n+"/editions/quran-uthmani,ar.alafasy,ar.muyassar"){raw->
+  val cached=prefs.getString("surah_"+s.n+"_"+reciterId,null)
+  if(cached!=null)parse(cached,s,start) else fetch("https://api.alquran.cloud/v1/surah/"+s.n+"/editions/quran-uthmani,"+reciterId+",ar.muyassar"){raw->
    if(raw==null){body.removeAllViews();body.addView(label("تعذر الاتصال. تحقق من الإنترنت ثم أعد المحاولة."));body.addView(action("إعادة المحاولة"){open(s,start)});return@fetch}
-   prefs.edit().putString("surah_"+s.n,raw).apply();parse(raw,s,start)
+   prefs.edit().putString("surah_"+s.n+"_"+reciterId,raw).apply();parse(raw,s,start)
   }
  }
  private fun parse(raw:String,s:Surah,start:Int){
@@ -206,23 +213,31 @@ class MainActivity:Activity(){
  }
  private fun render(){
   val s=active?:return;body.removeAllViews()
-  val head=LinearLayout(this).apply{orientation=1;gravity=Gravity.CENTER;setPadding(12,18,12,18);background=card()}
-  head.addView(label("سُورَةُ "+s.ar,25f,gold,true).apply{gravity=Gravity.CENTER})
-  head.addView(label(s.type+" • "+s.count+" آية",13f,cream).apply{gravity=Gravity.CENTER})
-  if(s.n!=1&&s.n!=9)head.addView(label("بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",22f,cream).apply{gravity=Gravity.CENTER})
-  body.addView(head,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=12})
+  val tools=LinearLayout(this).apply{gravity=Gravity.CENTER}
+  tools.addView(action("التفسير"){showTafsir=!showTafsir;render()},LinearLayout.LayoutParams(0,-2,1f).apply{rightMargin=5})
+  tools.addView(action("−"){font=(font-2).coerceAtLeast(19f);render()},LinearLayout.LayoutParams(0,-2,1f).apply{rightMargin=5})
+  tools.addView(action("+"){font=(font+2).coerceAtMost(38f);render()},LinearLayout.LayoutParams(0,-2,1f))
+  body.addView(tools)
+  val page=LinearLayout(this).apply{orientation=1;setPadding(22,22,22,22);background=GradientDrawable().apply{setColor(Color.rgb(249,245,231));cornerRadius=10f;setStroke(3,gold)}}
+  page.addView(label("۞  الْقُرْآنُ الْكَرِيمُ  ۞",18f,green,true).apply{gravity=Gravity.CENTER})
+  page.addView(label("سُورَةُ "+s.ar,25f,green,true).apply{gravity=Gravity.CENTER})
+  page.addView(label(s.type+" • "+s.count+" آية",12f,green).apply{gravity=Gravity.CENTER})
+  if(s.n!=1&&s.n!=9)page.addView(label("بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",22f,green).apply{gravity=Gravity.CENTER})
+  page.addView(label("❖  ❖  ❖",14f,gold).apply{gravity=Gravity.CENTER})
   verses.forEach{v->
-   val box=LinearLayout(this).apply{orientation=1;setPadding(15,13,15,13);background=card(Color.rgb(10,48,42))}
-   box.addView(label(v.text,font,cream).apply{gravity=Gravity.CENTER;textAlignment=View.TEXT_ALIGNMENT_CENTER;setLineSpacing(10f,1.12f);typeface=Typeface.SERIF})
-   val row=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL}
-   row.addView(label("﴿ "+v.n+" ﴾",13f,gold,true),LinearLayout.LayoutParams(0,-2,1f))
-   row.addView(action("▶"){play(v.audio)})
-   row.addView(action("🔖"){bookmark(s.n,v.n)})
+   val verseText=label(v.text+"  ۞ "+v.n,font,Color.rgb(35,48,38)).apply{gravity=Gravity.CENTER;textAlignment=View.TEXT_ALIGNMENT_CENTER;setLineSpacing(12f,1.18f);typeface=Typeface.SERIF;setPadding(0,12,0,8)}
+   page.addView(verseText)
+   if(showTafsir)page.addView(label("التفسير الميسر: "+v.tafsir,14f,green))
+   val row=LinearLayout(this).apply{gravity=Gravity.CENTER}
+   row.addView(action("▶ استماع"){play(v.audio)})
+   row.addView(action("🔖 حفظ"){bookmark(s.n,v.n)})
    row.addView(action("نسخ"){val cb=getSystemService(CLIPBOARD_SERVICE) as ClipboardManager;cb.setPrimaryClip(ClipData.newPlainText("آية",v.text));toast("تم نسخ الآية")})
-   box.addView(row)
-   if(showTafsir)box.addView(label("التفسير الميسر: "+v.tafsir,14f,Color.rgb(225,216,195)))
-   body.addView(box,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=9})
+   page.addView(row)
+   val line=View(this).apply{setBackgroundColor(Color.rgb(220,207,174))}
+   page.addView(line,LinearLayout.LayoutParams(-1,1).apply{topMargin=6;bottomMargin=5})
   }
+  page.addView(label("صَدَقَ اللَّهُ الْعَظِيمُ",15f,green,true).apply{gravity=Gravity.CENTER})
+  body.addView(page,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=16})
  }
  private fun play(url:String){try{if(url.isBlank()){toast("التلاوة غير متاحة");return};player?.release();player=MediaPlayer().apply{setDataSource(url);setOnPreparedListener{it.start();toast("بدأت التلاوة")};setOnCompletionListener{it.release();player=null};prepareAsync()}}catch(_:Exception){toast("تعذر تشغيل التلاوة")}}
  private fun bookmark(s:Int,a:Int){val set=prefs.getString("marks","").orEmpty().split(",").filter{it.isNotBlank()}.toMutableSet();set.add("$s:$a");prefs.edit().putString("marks",set.joinToString(",")).apply();toast("تم حفظ العلامة")}
