@@ -183,7 +183,7 @@ class MainActivity:Activity(){
   search.addTextChangedListener(object:android.text.TextWatcher{override fun beforeTextChanged(s:CharSequence?,st:Int,c:Int,a:Int){};override fun onTextChanged(s:CharSequence?,st:Int,b:Int,c:Int){draw(s.toString())};override fun afterTextChanged(e:android.text.Editable?){}})
   draw("")
  }
- private fun fetch(url:String,done:(String?)->Unit){io.execute{var out:String?=null;try{val c=URL(url).openConnection() as HttpURLConnection;c.connectTimeout=15000;c.readTimeout=25000;out=c.inputStream.bufferedReader("UTF-8").use{it.readText()};c.disconnect()}catch(_:Exception){};runOnUiThread{done(out)}}}
+ private fun fetch(url:String,done:(String?)->Unit){io.execute{var out:String?=null;try{val c=URL(url).openConnection() as HttpURLConnection;c.connectTimeout=15000;c.readTimeout=25000;out=c.inputStream.bufferedReader(Charsets.UTF_8).use{it.readText()};c.disconnect()}catch(_:Exception){};runOnUiThread{done(out)}}}
  private fun open(s:Surah,start:Int=1){
   active=s;showTafsir=false;screen(s.ar,::index)
   val tools=LinearLayout(this).apply{gravity=Gravity.CENTER}
