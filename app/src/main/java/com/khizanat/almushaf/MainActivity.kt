@@ -230,7 +230,7 @@ class MainActivity:Activity(){
   body.addView(label("القارئ",13f,gold));body.addView(chooser)
   body.addView(label("اسحب يمينًا أو شمالًا لتقليب صفحات المصحف",12f,gold).apply{gravity=Gravity.CENTER})
   verses.groupBy{it.page}.forEach{(pageNo,pageVerses)->
-   val paper=LinearLayout(this).apply{orientation=1;setPadding(22,20,22,20);background=GradientDrawable().apply{setColor(Color.rgb(249,245,231));cornerRadius=8f;setStroke(3,gold)}}
+   val paper=LinearLayout(this).apply{orientation=1;setPadding(22,20,22,20);background=GradientDrawable().apply{setColor(Color.rgb(255,247,207));cornerRadius=8f;setStroke(3,Color.rgb(190,151,75))}}
    paper.addView(label("۞  الْقُرْآنُ الْكَرِيمُ  ۞",18f,green,true).apply{gravity=Gravity.CENTER})
    paper.addView(label("سُورَةُ "+s.ar,23f,green,true).apply{gravity=Gravity.CENTER})
    paper.addView(label("صفحة المصحف  "+pageNo,11f,green).apply{gravity=Gravity.CENTER})
@@ -288,10 +288,21 @@ class MainActivity:Activity(){
     if(next!=current){
      val page=pageViews[current]
      page.pivotX=if(dx<0)page.width.toFloat() else 0f
-     page.animate().rotationY(if(dx<0)-68f else 68f).setDuration(170).withEndAction{
-      page.rotationY=0f
-      pageScroll.smoothScrollTo(0,pageViews[next].top)
-     }.start()
+     page.animate()
+      .rotationY(if(dx<0)-82f else 82f)
+      .translationX(if(dx<0)-page.width*0.16f else page.width*0.16f)
+      .alpha(0.82f)
+      .setDuration(230)
+      .withEndAction{
+       page.rotationY=0f
+       page.translationX=0f
+       page.alpha=1f
+       pageScroll.smoothScrollTo(0,pageViews[next].top)
+       val incoming=pageViews[next]
+       incoming.rotationY=if(dx<0)18f else -18f
+       incoming.pivotX=if(dx<0)0f else incoming.width.toFloat()
+       incoming.animate().rotationY(0f).setDuration(180).start()
+      }.start()
     }
     return true
    }
