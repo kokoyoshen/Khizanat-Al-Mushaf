@@ -8,7 +8,49 @@ async function api(path){const r=await fetch(API+path);if(!r.ok)throw Error('ت�
 async function init(){try{surahs=await api('/surah');renderSurahs();const saved=localStorage.getItem('khizanah-page');page=Math.max(1,Math.min(604,Number(saved)||1));await loadPage(page)}catch(e){$('pageContent').textContent='تعذر تحميل المصحف الآن. تأكد من الاتصال بالإنترنت ثم أعد تحميل الصفحة.';toast(e.message)}}
 function renderSurahs(filter=''){const list=$('surahList');list.innerHTML='';surahs.filter(s=>s.name.includes(filter)||s.englishName.toLowerCase().includes(filter.toLowerCase())||String(s.number)===filter).forEach(s=>{const b=document.createElement('button');b.className='surah-item'+(s.number===activeSurah?' active':'');b.innerHTML='<span class="surah-num"><span>'+digits(s.number)+'</span></span><span class="surah-name">'+s.name+'</span><span class="surah-type">'+(s.revelationType==='Meccan'?'مكية':'مدنية')+'</span>';b.onclick=()=>goSurah(s.number);list.appendChild(b)})}
 $('surahSearch').addEventListener('input',e=>renderSurahs(e.target.value.trim()));
-async function loadPage(n,animation=''){if(n<1||n>604)return;page=n;$('prevPage').disabled=n===1;$('nextPage').disabled=n===604;$('pageNumber').textContent='الصفحة '+digits(n);$('currentPage').textContent=digits(n);$('pageContent').innerHTML='<div class="loading">تُقَلَّب الصفحة...</div>';try{const data=await api('/page/'+n+'/editions/quran-uthmani,ar.muyassar');const editions=Array.isArray(data)?data:[data];const textEdition=editions.find(x=>x.edition.identifier==='quran-uthmani')||editions[0];const tafsirEdition=editions.find(x=>x.edition.identifier==='ar.muyassar');verses=textEdition.ayahs.map((a,i)=>({...a,tafsir:tafsirEdition?.ayahs?.[i]?.text||''}));renderPage();const first=verses[0];if(first){activeSurah=first.surah.number;const s=surahs[activeSurah-1];$('surahTitle').textContent=s?.name||first.surah.name;$('surahMeta').textContent=(s?.revelationType==='Meccan'?'مكية':'مدنية')+' · '+digits(s?.numberOfAyahs||first.surah.numberOfAyahs)+' آية';renderSurahs($('surahSearch').value.trim())}localStorage.setItem('khizanah-page',String(n));if(animation){const el=$('mushafPage');el.classList.remove('turn-next','turn-prev');void el.offsetWidth;el.classList.add(animation)}}catch(e){$('pageContent').innerHTML='<div class="loading">لم نتمكن من تحميل الصفحة. حاول مرة أخرى.</div>';toast(e.message)}}
+async function loadPage(n,animation=''){
+ if(n<1||n>604)return;
+ page=n;
+ $('prevPage').disabled=n===1;$('nextPage').disabled=n===604;
+ $('pageNumber').textContent='الصفحة '+digits(n);$('currentPage').textContent=digits(n);
+ $('pageContent').innerHTML='<div class="loading">تُقَلَّب الصفحة...</div>';
+ try{
+  // حمّل نص القرآن وحده أولاً حتى لا يمنع تعطل التفسير ظهور الآيات.
+  let textData;
+  try{textData=await api('/page/'+n+'/quran-uthmani')}
+  catch(firstError){
+   const result=await fetch('https://api.alquran.cloud/v1/page/'+n+'/quran-uthmani',{cache:'no-store'});
+   if(!result.ok)throw firstError;
+   const json=await result.json();
+   if(json.code!==200||!json.data?.ayahs?.length)throw firstError;
+   textData=json.data;
+  }
+  if(!textData?.ayahs?.length)throw Error('لم تصل آيات هذه الصفحة من المصدر');
+  verses=textData.ayahs.map(a=>({...a,tafsir:''}));
+  // التفسير اختياري؛ فشله لا يمنع قراءة القرآن.
+  if(showTafsir){
+   try{
+    const tafsirData=await api('/page/'+n+'/ar.muyassar');
+    const tafsirAyahs=Array.isArray(tafsirData)?tafsirData[0]?.ayahs:tafsirData.ayahs;
+    verses=verses.map((a,i)=>({...a,tafsir:tafsirAyahs?.[i]?.text||''}));
+   }catch(_){}
+  }
+  renderPage();
+  const first=verses[0];
+  if(first){
+   activeSurah=first.surah.number;
+   const s=surahs[activeSurah-1];
+   $('surahTitle').textContent=s?.name||first.surah.name;
+   $('surahMeta').textContent=(s?.revelationType==='Meccan'?'مكية':'مدنية')+' · '+digits(s?.numberOfAyahs||first.surah.numberOfAyahs)+' آية';
+   renderSurahs($('surahSearch').value.trim());
+  }
+  localStorage.setItem('khizanah-page',String(n));
+  if(animation){const el=$('mushafPage');el.classList.remove('turn-next','turn-prev');void el.offsetWidth;el.classList.add(animation)}
+ }catch(e){
+  $('pageContent').innerHTML='<div class="loading">تعذر تحميل نص الصفحة من المصدر. تحقق من اتصال الإنترنت ثم اضغط إعادة المحاولة.</div>';
+  toast('تعذر تحميل آيات الصفحة');
+ }
+}
 function renderPage(){const c=$('pageContent');c.innerHTML='';for(const a of verses){const span=document.createElement('span');span.className='ayah';span.textContent=a.text;span.title='اضغط للاستماع إلى الآية';span.onclick=()=>playFrom(a.number);c.appendChild(span);const end=document.createElement('span');end.className='ayah-end';end.textContent='۞'+digits(a.numberInSurah)+'۞';c.appendChild(end);if(showTafsir&&a.tafsir){const t=document.createElement('div');t.className='tafsir';t.textContent='التفسير الميسر: '+a.tafsir;c.appendChild(t)}}}
 async function goSurah(id){try{const data=await api('/surah/'+id);await loadPage(data.ayahs[0].page,'turn-next')}catch(e){toast(e.message)}}
 $('prevPage').onclick=()=>loadPage(page-1,'turn-prev');$('nextPage').onclick=()=>loadPage(page+1,'turn-next');
