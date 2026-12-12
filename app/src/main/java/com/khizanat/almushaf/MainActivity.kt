@@ -223,6 +223,10 @@ class MainActivity:Activity(){
   tools.addView(action("−"){font=(font-2).coerceAtLeast(19f);render()},LinearLayout.LayoutParams(0,-2,1f).apply{rightMargin=5})
   tools.addView(action("+"){font=(font+2).coerceAtMost(38f);render()},LinearLayout.LayoutParams(0,-2,1f))
   body.addView(tools)
+  val readingActions=LinearLayout(this).apply{gravity=Gravity.CENTER}
+  readingActions.addView(action("▶ استماع متواصل من البداية"){playFrom(0)},LinearLayout.LayoutParams(0,-2,1f).apply{rightMargin=6})
+  readingActions.addView(action("إيقاف التلاوة"){stopPlayback()},LinearLayout.LayoutParams(0,-2,1f))
+  body.addView(readingActions,LinearLayout.LayoutParams(-1,-2).apply{topMargin=6;bottomMargin=6})
   val chooser=Spinner(this)
   chooser.adapter=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,reciters.map{it.first})
   chooser.setSelection(reciters.indexOfFirst{it.second==reciterId}.coerceAtLeast(0))
@@ -234,17 +238,13 @@ class MainActivity:Activity(){
    paper.addView(label("۞  الْقُرْآنُ الْكَرِيمُ  ۞",18f,green,true).apply{gravity=Gravity.CENTER})
    paper.addView(label("سُورَةُ "+s.ar,23f,green,true).apply{gravity=Gravity.CENTER})
    paper.addView(label("صفحة المصحف  "+pageNo,11f,green).apply{gravity=Gravity.CENTER})
+   paper.addView(action("🔖 حفظ موضع الصفحة"){bookmark(s.n,pageVerses.first().n)},LinearLayout.LayoutParams(-1,-2).apply{topMargin=5;bottomMargin=5})
    if(pageVerses.first().n==1&&s.n!=1&&s.n!=9)paper.addView(label("بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",21f,green).apply{gravity=Gravity.CENTER})
    paper.addView(label("❖  ❖  ❖",13f,gold).apply{gravity=Gravity.CENTER})
    pageVerses.forEach{v->
     val verseText=label(v.text+"  ۞ "+v.n,font,Color.rgb(35,48,38)).apply{gravity=Gravity.CENTER;textAlignment=View.TEXT_ALIGNMENT_CENTER;setLineSpacing(12f,1.16f);typeface=Typeface.SERIF;setPadding(0,10,0,7)}
     paper.addView(verseText)
     if(showTafsir)paper.addView(label("التفسير الميسر: "+v.tafsir,14f,green))
-    val row=LinearLayout(this).apply{gravity=Gravity.CENTER}
-    row.addView(action("▶ استماع من هنا"){playFrom(verses.indexOf(v))})
-    row.addView(action("🔖 حفظ"){bookmark(s.n,v.n)})
-    row.addView(action("نسخ"){val cb=getSystemService(CLIPBOARD_SERVICE) as ClipboardManager;cb.setPrimaryClip(ClipData.newPlainText("آية",v.text));toast("تم نسخ الآية")})
-    paper.addView(row)
    }
    paper.addView(label("۞  "+pageNo+"  ۞",13f,green).apply{gravity=Gravity.CENTER})
    paper.cameraDistance=12000f
@@ -289,19 +289,23 @@ class MainActivity:Activity(){
      val page=pageViews[current]
      page.pivotX=if(dx<0)page.width.toFloat() else 0f
      page.animate()
-      .rotationY(if(dx<0)-82f else 82f)
-      .translationX(if(dx<0)-page.width*0.16f else page.width*0.16f)
-      .alpha(0.82f)
-      .setDuration(230)
+      .rotationY(if(dx<0)-88f else 88f)
+      .translationX(if(dx<0)-page.width*0.12f else page.width*0.12f)
+      .scaleX(0.94f)
+      .alpha(0.72f)
+      .setDuration(300)
       .withEndAction{
        page.rotationY=0f
        page.translationX=0f
+       page.scaleX=1f
        page.alpha=1f
        pageScroll.smoothScrollTo(0,pageViews[next].top)
        val incoming=pageViews[next]
-       incoming.rotationY=if(dx<0)18f else -18f
+       incoming.cameraDistance=12000f
        incoming.pivotX=if(dx<0)0f else incoming.width.toFloat()
-       incoming.animate().rotationY(0f).setDuration(180).start()
+       incoming.rotationY=if(dx<0)88f else -88f
+       incoming.alpha=0.78f
+       incoming.animate().rotationY(0f).alpha(1f).setDuration(300).start()
       }.start()
     }
     return true
