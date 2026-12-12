@@ -223,7 +223,7 @@ class MainActivity:Activity(){
    if(showTafsir)box.addView(label("التفسير الميسر: "+v.tafsir,14f,Color.rgb(225,216,195)))
    body.addView(box,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=9})
   }
-  body.post{prefs.edit().putInt("last_s",s.n).apply()}
+  body.post{prefs.edit().putInt("last_s",s.n).putInt("last_a",v.n).apply()}
  }
  private fun play(url:String){try{if(url.isBlank()){toast("التلاوة غير متاحة");return};player?.release();player=MediaPlayer().apply{setDataSource(url);setOnPreparedListener{it.start();toast("بدأت التلاوة")};setOnCompletionListener{it.release();player=null};prepareAsync()}}catch(_:Exception){toast("تعذر تشغيل التلاوة")}}
  private fun bookmark(s:Int,a:Int){val set=prefs.getString("marks","").orEmpty().split(",").filter{it.isNotBlank()}.toMutableSet();set.add("$s:$a");prefs.edit().putString("marks",set.joinToString(",")).apply();toast("تم حفظ العلامة")}
