@@ -17,7 +17,7 @@ import java.net.URL
 import java.util.concurrent.Executors
 
 data class Surah(val n:Int,val ar:String,val en:String,val count:Int,val type:String)
-data class Verse(val n:Int,val text:String,val audio:String,val tafsir:String)
+data class Verse(val n:Int,val text:String,val audio:String,val tafsir:String,val page:Int)
 
 class MainActivity:Activity(){
  private val bg=Color.rgb(7,39,34); private val green=Color.rgb(12,75,63); private val gold=Color.rgb(211,177,112); private val cream=Color.rgb(247,241,225)
@@ -207,7 +207,7 @@ class MainActivity:Activity(){
  }
  private fun parse(raw:String,s:Surah,start:Int){
   try{val arr=JSONObject(raw).getJSONArray("data");val ar=arr.getJSONObject(0).getJSONArray("ayahs");val au=arr.getJSONObject(1).getJSONArray("ayahs");val tf=arr.getJSONObject(2).getJSONArray("ayahs")
-   verses=(0 until ar.length()).map{i->Verse(ar.getJSONObject(i).getInt("numberInSurah"),ar.getJSONObject(i).getString("text"),au.getJSONObject(i).optString("audio"),tf.getJSONObject(i).optString("text"))}
+   verses=(0 until ar.length()).map{i->Verse(ar.getJSONObject(i).getInt("numberInSurah"),ar.getJSONObject(i).getString("text"),au.getJSONObject(i).optString("audio"),tf.getJSONObject(i).optString("text"),ar.getJSONObject(i).optInt("page",1))}
    prefs.edit().putInt("last_s",s.n).putInt("last_a",start).apply();render()
   }catch(_:Exception){body.removeAllViews();body.addView(label("تعذر قراءة بيانات السورة."))}
  }
@@ -218,26 +218,26 @@ class MainActivity:Activity(){
   tools.addView(action("−"){font=(font-2).coerceAtLeast(19f);render()},LinearLayout.LayoutParams(0,-2,1f).apply{rightMargin=5})
   tools.addView(action("+"){font=(font+2).coerceAtMost(38f);render()},LinearLayout.LayoutParams(0,-2,1f))
   body.addView(tools)
-  val page=LinearLayout(this).apply{orientation=1;setPadding(22,22,22,22);background=GradientDrawable().apply{setColor(Color.rgb(249,245,231));cornerRadius=10f;setStroke(3,gold)}}
-  page.addView(label("۞  الْقُرْآنُ الْكَرِيمُ  ۞",18f,green,true).apply{gravity=Gravity.CENTER})
-  page.addView(label("سُورَةُ "+s.ar,25f,green,true).apply{gravity=Gravity.CENTER})
-  page.addView(label(s.type+" • "+s.count+" آية",12f,green).apply{gravity=Gravity.CENTER})
-  if(s.n!=1&&s.n!=9)page.addView(label("بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",22f,green).apply{gravity=Gravity.CENTER})
-  page.addView(label("❖  ❖  ❖",14f,gold).apply{gravity=Gravity.CENTER})
-  verses.forEach{v->
-   val verseText=label(v.text+"  ۞ "+v.n,font,Color.rgb(35,48,38)).apply{gravity=Gravity.CENTER;textAlignment=View.TEXT_ALIGNMENT_CENTER;setLineSpacing(12f,1.18f);typeface=Typeface.SERIF;setPadding(0,12,0,8)}
-   page.addView(verseText)
-   if(showTafsir)page.addView(label("التفسير الميسر: "+v.tafsir,14f,green))
-   val row=LinearLayout(this).apply{gravity=Gravity.CENTER}
-   row.addView(action("▶ استماع"){play(v.audio)})
-   row.addView(action("🔖 حفظ"){bookmark(s.n,v.n)})
-   row.addView(action("نسخ"){val cb=getSystemService(CLIPBOARD_SERVICE) as ClipboardManager;cb.setPrimaryClip(ClipData.newPlainText("آية",v.text));toast("تم نسخ الآية")})
-   page.addView(row)
-   val line=View(this).apply{setBackgroundColor(Color.rgb(220,207,174))}
-   page.addView(line,LinearLayout.LayoutParams(-1,1).apply{topMargin=6;bottomMargin=5})
+  verses.groupBy{it.page}.forEach{(pageNo,pageVerses)->
+   val paper=LinearLayout(this).apply{orientation=1;setPadding(22,20,22,20);background=GradientDrawable().apply{setColor(Color.rgb(249,245,231));cornerRadius=8f;setStroke(3,gold)}}
+   paper.addView(label("۞  الْقُرْآنُ الْكَرِيمُ  ۞",18f,green,true).apply{gravity=Gravity.CENTER})
+   paper.addView(label("سُورَةُ "+s.ar,23f,green,true).apply{gravity=Gravity.CENTER})
+   paper.addView(label("صفحة المصحف  "+pageNo,11f,green).apply{gravity=Gravity.CENTER})
+   if(pageVerses.first().n==1&&s.n!=1&&s.n!=9)paper.addView(label("بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",21f,green).apply{gravity=Gravity.CENTER})
+   paper.addView(label("❖  ❖  ❖",13f,gold).apply{gravity=Gravity.CENTER})
+   pageVerses.forEach{v->
+    val verseText=label(v.text+"  ۞ "+v.n,font,Color.rgb(35,48,38)).apply{gravity=Gravity.CENTER;textAlignment=View.TEXT_ALIGNMENT_CENTER;setLineSpacing(12f,1.16f);typeface=Typeface.SERIF;setPadding(0,10,0,7)}
+    paper.addView(verseText)
+    if(showTafsir)paper.addView(label("التفسير الميسر: "+v.tafsir,14f,green))
+    val row=LinearLayout(this).apply{gravity=Gravity.CENTER}
+    row.addView(action("▶ استماع"){play(v.audio)})
+    row.addView(action("🔖 حفظ"){bookmark(s.n,v.n)})
+    row.addView(action("نسخ"){val cb=getSystemService(CLIPBOARD_SERVICE) as ClipboardManager;cb.setPrimaryClip(ClipData.newPlainText("آية",v.text));toast("تم نسخ الآية")})
+    paper.addView(row)
+   }
+   paper.addView(label("۞  "+pageNo+"  ۞",13f,green).apply{gravity=Gravity.CENTER})
+   body.addView(paper,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=18})
   }
-  page.addView(label("صَدَقَ اللَّهُ الْعَظِيمُ",15f,green,true).apply{gravity=Gravity.CENTER})
-  body.addView(page,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=16})
  }
  private fun play(url:String){try{if(url.isBlank()){toast("التلاوة غير متاحة");return};player?.release();player=MediaPlayer().apply{setDataSource(url);setOnPreparedListener{it.start();toast("بدأت التلاوة")};setOnCompletionListener{it.release();player=null};prepareAsync()}}catch(_:Exception){toast("تعذر تشغيل التلاوة")}}
  private fun bookmark(s:Int,a:Int){val set=prefs.getString("marks","").orEmpty().split(",").filter{it.isNotBlank()}.toMutableSet();set.add("$s:$a");prefs.edit().putString("marks",set.joinToString(",")).apply();toast("تم حفظ العلامة")}
