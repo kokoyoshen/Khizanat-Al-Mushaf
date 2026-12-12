@@ -218,6 +218,11 @@ class MainActivity:Activity(){
   tools.addView(action("−"){font=(font-2).coerceAtLeast(19f);render()},LinearLayout.LayoutParams(0,-2,1f).apply{rightMargin=5})
   tools.addView(action("+"){font=(font+2).coerceAtMost(38f);render()},LinearLayout.LayoutParams(0,-2,1f))
   body.addView(tools)
+  val chooser=Spinner(this)
+  chooser.adapter=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,reciters.map{it.first})
+  chooser.setSelection(reciters.indexOfFirst{it.second==reciterId}.coerceAtLeast(0))
+  chooser.onItemSelectedListener=object:AdapterView.OnItemSelectedListener{override fun onNothingSelected(p:AdapterView<*>?){};override fun onItemSelected(p:AdapterView<*>?,v:View?,position:Int,id:Long){val chosen=reciters[position].second;if(chosen!=reciterId){reciterId=chosen;open(s,1)}}}
+  body.addView(label("القارئ",13f,gold));body.addView(chooser)
   verses.groupBy{it.page}.forEach{(pageNo,pageVerses)->
    val paper=LinearLayout(this).apply{orientation=1;setPadding(22,20,22,20);background=GradientDrawable().apply{setColor(Color.rgb(249,245,231));cornerRadius=8f;setStroke(3,gold)}}
    paper.addView(label("۞  الْقُرْآنُ الْكَرِيمُ  ۞",18f,green,true).apply{gravity=Gravity.CENTER})
